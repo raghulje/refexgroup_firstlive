@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getApiBaseUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 
 interface FeaturedProjectsProps {
   section?: any;
@@ -205,13 +207,12 @@ export default function FeaturedProjects({ section, projects = [], getImagePath 
                   setLightboxOpen(true);
                 }}
               >
-                <img
+                <ResponsiveImage
                     src={imageSrc}
                   alt={`${activeProject.name} ${index + 1}`}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none';
-                  }}
+                  slot="medium"
+                  sizes={imageSizes.card}
+                  className="w-full h-full object-cover"
                 />
                 <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors duration-300"></div>
               </div>
@@ -405,9 +406,11 @@ export default function FeaturedProjects({ section, projects = [], getImagePath 
                         idx === currentImageIndex ? 'border-[#ff6b35] opacity-100' : 'border-transparent opacity-50 hover:opacity-75'
                       }`}
                     >
-                      <img
+                      <ResponsiveImage
                         src={thumbSrc}
                         alt={`Thumbnail ${idx + 1}`}
+                        slot="thumb"
+                        sizes="96px"
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -417,9 +420,12 @@ export default function FeaturedProjects({ section, projects = [], getImagePath 
 
               {/* Main Image */}
               <div className="relative max-w-5xl w-full h-full flex items-center justify-center pointer-events-auto px-2 sm:px-4">
-                <img
+                <ResponsiveImage
                   src={currentImageSrc}
                   alt={`${activeProject.name} ${currentImageIndex + 1}`}
+                  slot="large"
+                  sizes={imageSizes.hero}
+                  priority
                   className="lightbox-main-image max-w-full max-h-full object-contain transition-transform duration-300"
                 />
 

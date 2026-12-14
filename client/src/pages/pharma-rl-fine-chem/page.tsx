@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Header from '../../components/feature/Header';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 import HeroSection from './components/HeroSection';
 import AboutSection from './components/AboutSection';
 import LogoCardsSection from './components/LogoCardsSection';
@@ -103,7 +103,7 @@ const PharmaRLFineChemPage: React.FC = () => {
         // Fetch page and sections
         const page = await pagesService.getBySlug('pharma-rl-fine-chem');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;

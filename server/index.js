@@ -126,6 +126,9 @@ app.post('/api/v1/upload/image', uploadImage.single('image'), async (req, res) =
         fileType = 'svg';
       }
 
+      const { scheduleVariantGeneration } = require('./services/imageVariants');
+      scheduleVariantGeneration(localPath);
+
       const media = await Media.create({
         fileName: req.file.originalname || req.file.filename,
         filePath: imageUrl,
@@ -546,6 +549,9 @@ app.get('/uploads/documents/:pageName/:sectionName/:filename', (req, res) => {
 
 // Serve uploaded files (images, documents, etc.) with proper content-type headers
 // Note: PDF files in /uploads/documents/ are handled by the dedicated route above
+const { ensureVariantFile } = require('./services/imageVariants');
+const uploadsRoot = path.resolve(__dirname, 'uploads');
+
 app.use('/uploads', (req, res, next) => {
   // Set proper content-type for Word documents
   if (req.path.endsWith('.doc') || req.path.endsWith('.docx')) {
@@ -554,6 +560,17 @@ app.use('/uploads', (req, res, next) => {
   // Set proper content-type for Excel files
   else if (req.path.endsWith('.xls') || req.path.endsWith('.xlsx')) {
     res.type('application/vnd.ms-excel');
+  }
+  next();
+}, async (req, res, next) => {
+  if (!/__(thumb|medium|large)\.webp$/i.test(req.path)) return next();
+  try {
+    const requested = path.resolve(uploadsRoot, req.path.replace(/^\/+/, ''));
+    if (requested.startsWith(uploadsRoot + path.sep)) {
+      await ensureVariantFile(requested);
+    }
+  } catch (error) {
+    console.error('[image-variants] on-demand failed', req.path, error.message);
   }
   next();
 }, express.static(path.join(__dirname, 'uploads'), {
@@ -577,7 +594,9 @@ app.use('/uploads', (req, res, next) => {
       res.setHeader('Cache-Control', 'public, max-age=86400'); // 1 day for documents
     }
   }
-}));
+}), (_req, res) => {
+  res.status(404).type('text/plain').send('Not found');
+});
 
 // Health check
 app.get("/api/v1/health", (req, res) => {

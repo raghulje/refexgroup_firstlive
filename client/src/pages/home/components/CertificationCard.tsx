@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
+
 interface CertificationCardProps {
   image: string;
   title: string;
@@ -6,6 +10,7 @@ interface CertificationCardProps {
 }
 
 export default function CertificationCard({ image, title, showAwardName = true, delay = 0 }: CertificationCardProps) {
+  const [imageFailed, setImageFailed] = useState(false);
   // Check if this is the "Great Place to Work" award - hide name and move image down
   // Match various forms: "Great Place to Work", "Great Place To Work", "great place to work", etc.
   // Extract text from HTML if title contains HTML tags
@@ -26,12 +31,14 @@ export default function CertificationCard({ image, title, showAwardName = true, 
       {/* Certification Image - Plaque Style */}
       <div className={`w-full flex ${shouldHideName ? 'flex-grow items-end' : 'items-end'} justify-center pb-0`} style={isGreatPlaceToWork ? { paddingBottom: 0, minHeight: '180px' } : shouldHideName ? { paddingBottom: 0, minHeight: '240px' } : {}}>
         <div className={`relative w-full max-w-[240px] md:max-w-[220px] flex items-end justify-center bg-transparent rounded-lg ${shouldHideName ? 'h-full' : 'min-h-[220px]'}`}>
-          {image ? (
-          <img
+          {image && !imageFailed ? (
+          <ResponsiveImage
             src={image}
             alt={title}
+            slot="medium"
+            sizes={imageSizes.card}
             className={`w-full h-auto ${isGreatPlaceToWork ? 'max-h-[200px]' : shouldHideName ? 'max-h-[280px]' : 'max-h-[220px]'} object-contain`}
-            style={isGreatPlaceToWork ? { 
+            style={isGreatPlaceToWork ? {
               marginTop: '0px',
               marginBottom: '0',
               objectPosition: 'bottom',
@@ -39,21 +46,15 @@ export default function CertificationCard({ image, title, showAwardName = true, 
               width: '100%',
               height: 'auto',
               maxHeight: '200px'
-            } : shouldHideName ? { 
+            } : shouldHideName ? {
               marginTop: '0px',
               marginBottom: '0',
               objectPosition: 'bottom',
               alignSelf: 'flex-end',
               width: '100%',
               height: 'auto'
-            } : {}}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-                const container = (e.target as HTMLImageElement).parentElement;
-                if (container) {
-                  container.innerHTML = '<div class="text-gray-400 text-xs text-center p-4">No image</div>';
-                }
-              }}
+            } : undefined}
+            onError={() => setImageFailed(true)}
             />
           ) : (
             <div className="text-gray-400 text-xs text-center p-4">No image available</div>

@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { businessCardsService } from '../../../services/apiService';
 import { getApiBaseUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 
 // No fallback businesses - all must come from CMS
 const fallbackBusinesses: Business[] = [];
@@ -143,13 +145,12 @@ export default function BusinessGrid() {
             >
               <div className="relative h-64 overflow-hidden bg-gray-200">
                 {business.image ? (
-                  <img
+                  <ResponsiveImage
                     src={business.image}
                     alt={business.title}
-                    className="w-full h-full object-cover object-top group-hover:scale-110 transition-transform duration-700"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).style.display = 'none';
-                    }}
+                    slot="medium"
+                    sizes={imageSizes.card}
+                    className="w-full h-full object-cover object-top"
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-gray-400">

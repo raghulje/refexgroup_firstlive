@@ -1,6 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
 import CareersHero from '../../wp-content/uploads/2023/02/People-Group-Careers.jpg';
@@ -9,8 +8,10 @@ import NurturingTalent from '../../wp-content/uploads/2023/02/Nurturing-Talent.s
 import CultureInclusion from '../../wp-content/uploads/2023/02/Culture-and-Inclusion.svg';
 import CenterOfExcellence from '../../wp-content/uploads/2023/02/Center-of-Excellence.svg';
 import CareersBg2 from '../../wp-content/uploads/2023/03/Careers-bg-2.jpg';
-import { pagesService, sectionsService, testimonialsService, mediaService, formSubmissionsService } from '../../services/apiService';
+import { pagesService, testimonialsService, mediaService, formSubmissionsService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 import { useCooldownTimer } from '../../hooks/enquiry/useCooldownTimer';
@@ -148,7 +149,7 @@ export default function CareersPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('careers');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -249,31 +250,18 @@ export default function CareersPage() {
 
                   if (Array.isArray(imagesArray) && imagesArray.length > 0) {
                     // Resolve each image (could be mediaId, URL, or filePath)
-                    const resolvedImages = await Promise.all(
-                      imagesArray.map(async (img: string | number) => {
-                        // If it's a number, it's a mediaId - resolve it
+                    const numericIds = imagesArray.filter((img: string | number) => typeof img === 'number' && img > 0) as number[];
+                    const records = numericIds.length > 0 ? await mediaService.getByIds(numericIds) : [];
+                    const mediaById = new Map(records.map((media) => [media.id, media]));
+                    const resolvedImages = imagesArray.map((img: string | number) => {
                         if (typeof img === 'number' && img > 0) {
-                          try {
-                            const media = await mediaService.getById(img);
-                            if (media?.filePath) {
-                              const resolvedPath = getImagePath(media);
-                              console.log(`✅ Resolved mediaId ${img} to:`, resolvedPath);
-                              return resolvedPath;
-                            }
-                          } catch (error) {
-                            console.error(`❌ Error resolving mediaId ${img}:`, error);
-                          }
+                          const media = mediaById.get(img);
+                          if (media?.filePath) return getImagePath(media);
+                          return null;
                         }
-                        // If it's a string, it could be a URL or filePath
-                        if (typeof img === 'string' && img.trim()) {
-                          const resolvedPath = getImagePath(img);
-                          console.log(`✅ Using string path:`, resolvedPath);
-                          return resolvedPath;
-                        }
-                        console.warn('⚠️ Invalid image value:', img);
+                        if (typeof img === 'string' && img.trim()) return getImagePath(img);
                         return null;
-                      })
-                    );
+                    });
 
                     const validImages = resolvedImages.filter((url: string | null) => url !== null);
                     console.log('📸 Final resolved images:', validImages);
@@ -310,11 +298,7 @@ export default function CareersPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
 
     const observerCallback = (entries: IntersectionObserverEntry[]) => {
       entries.forEach((entry) => {
@@ -714,14 +698,13 @@ export default function CareersPage() {
                         {/* Cover Image - Show when video is not playing */}
                         {!isVideoPlaying && coverImagePath && (
                           <>
-                            <img
+                            <ResponsiveImage
                               src={coverImagePath}
                               alt={videoTitle}
+                              slot="large"
+                              sizes={imageSizes.content}
+                              priority
                               className="absolute inset-0 w-full h-full object-cover z-10"
-                              style={{ objectPosition: coverImagePosition, objectFit: 'cover' }}
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                              }}
                             />
                             {/* Play Button Overlay */}
                             <div

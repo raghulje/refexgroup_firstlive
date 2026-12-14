@@ -3,6 +3,7 @@ export interface SectionContent {
     contentValue: string;
     contentType: 'text' | 'json' | 'number' | 'boolean';
     mediaId?: number;
+    media?: Media | null;
 }
 
 export interface Section {
@@ -23,6 +24,8 @@ export interface Page {
     metaDescription?: string;
     status: 'draft' | 'published';
     templateType?: string;
+    sections?: Section[];
+    heroSlides?: HeroSlide[];
 }
 
 export interface Media {

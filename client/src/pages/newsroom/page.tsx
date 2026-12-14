@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import { Link } from 'react-router-dom';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { newsroomService, pagesService, sectionsService } from '../../services/apiService';
+import { newsroomService, pagesService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 
 interface NewsroomItem {
   id: number;
@@ -223,7 +224,7 @@ const NewsroomPage = () => {
       try {
         const page = await pagesService.getBySlug('newsroom');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -239,11 +240,7 @@ const NewsroomPage = () => {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
   }, []);
 
   return (
@@ -412,13 +409,13 @@ const NewsroomPage = () => {
                             {/* Card with background image and softer bottom gradient overlay */}
                             <div className="relative overflow-hidden rounded-lg aspect-[4/5] bg-black">
                               {item.image ? (
-                                <img
+                                <ResponsiveImage
                                   src={item.image}
                                   alt={item.title}
-                                  className="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-                                  onError={(e) => {
-                                    (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjUwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZTdlOWViIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzljYTNhZiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPk5vIEltYWdlPC90ZXh0Pjwvc3ZnPg==';
-                                  }}
+                                  slot="medium"
+                                  sizes={imageSizes.card}
+                                  priority={index < 2}
+                                  className="w-full h-full object-cover object-center"
                                 />
                               ) : (
                                 <div className="w-full h-full bg-gray-800 flex items-center justify-center">
@@ -480,13 +477,12 @@ const NewsroomPage = () => {
                             {/* Image Container */}
                             <div className="relative overflow-hidden rounded-lg aspect-[4/5] bg-black">
                               {event.image ? (
-                                <img
+                                <ResponsiveImage
                                   src={event.image}
                                   alt={event.title}
-                                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                  onError={(e) => {
-                                    (e.target as HTMLImageElement).src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjUwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjZTdlOWViIi8+PHRleHQgeD0iNTAlIiB5PSI1MCUiIGZvbnQtZmFtaWx5PSJBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIxNCIgZmlsbD0iIzljYTNhZiIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZHk9Ii4zZW0iPk5vIEltYWdlPC90ZXh0Pjwvc3ZnPg==';
-                                  }}
+                                  slot="medium"
+                                  sizes={imageSizes.card}
+                                  className="w-full h-full object-cover"
                                 />
                               ) : (
                                 <div className="w-full h-full bg-gray-800 flex items-center justify-center">

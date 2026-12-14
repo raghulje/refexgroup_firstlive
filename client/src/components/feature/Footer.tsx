@@ -10,7 +10,7 @@ import InstagramIcon from '../../pages/svg/footer/instagram.svg';
 import { getApiBaseUrl } from '../../config/env';
 import { getCachedFooterSections, getCachedGlobalSettings, getCachedSocialLinks } from '../../services/siteDataCache';
 
-const FOOTER_CACHE_TTL_MS = 30000;
+const FOOTER_CACHE_TTL_MS = 5 * 60 * 1000;
 let footerCache: {
   ts: number;
   businessLinks: any[];

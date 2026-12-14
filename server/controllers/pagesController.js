@@ -1,4 +1,4 @@
-const { Page, Section, HeroSlide } = require("../models");
+const { Page, Section, SectionContent, HeroSlide, Media } = require("../models");
 const status = require("../helpers/response");
 
 function asyncHandler(fn) {
@@ -25,15 +25,24 @@ exports.getBySlug = asyncHandler(async (req, res) => {
         as: 'sections',
         where: { isActive: true },
         required: false,
-        include: [{ model: require("../models").SectionContent, as: 'content', required: false }]
+        include: [{
+          model: SectionContent,
+          as: 'content',
+          required: false,
+          include: [{ model: Media, as: 'media', required: false }]
+        }]
       },
       {
         model: HeroSlide,
         as: 'heroSlides',
         where: { isActive: true },
         required: false,
-        order: [['orderIndex', 'ASC']]
+        include: [{ model: Media, as: 'backgroundImage', required: false }]
       }
+    ],
+    order: [
+      [{ model: Section, as: 'sections' }, 'orderIndex', 'ASC'],
+      [{ model: HeroSlide, as: 'heroSlides' }, 'orderIndex', 'ASC']
     ]
   });
   

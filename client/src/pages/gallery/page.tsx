@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import { Link } from 'react-router-dom';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService, galleryAlbumsService } from '../../services/apiService';
+import { pagesService, galleryAlbumsService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 
 const GalleryPage = () => {
   const [pageSections, setPageSections] = useState<any>({});
@@ -147,11 +148,7 @@ const GalleryPage = () => {
   };
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
   }, []);
 
   useEffect(() => {
@@ -162,7 +159,7 @@ const GalleryPage = () => {
         // Fetch gallery page and sections
         const page = await pagesService.getBySlug('gallery');
         if (page?.id) {
-          const pageSectionsData = await sectionsService.getByPageId(page.id);
+          const pageSectionsData = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           
           // Process sections and resolve media if needed
@@ -360,9 +357,11 @@ const GalleryPage = () => {
                   {/* Right - Main Image */}
                   {imagePath && (
                     <div className="relative">
-                      <img
+                      <ResponsiveImage
                         src={imagePath}
                         alt={welcomeTitle}
+                        slot="medium"
+                        sizes={imageSizes.content}
                         className="w-full h-auto rounded-lg shadow-xl"
                       />
                     </div>

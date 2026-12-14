@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 
 // Import SVG icons
 import StateOfArtIcon from '../svg/refrigerants/state_of_art.svg?react';
@@ -134,7 +133,7 @@ export default function RefexRefrigerantsPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('refex-refrigerants');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -189,11 +188,7 @@ export default function RefexRefrigerantsPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
     window.scrollTo(0, 0);
     
     // Ensure first tab is visible on desktop by default (restore original behavior)

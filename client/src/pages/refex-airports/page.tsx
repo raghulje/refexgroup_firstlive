@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
 import ScrollRevealSection from '../../components/base/ScrollRevealSection';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 
 // Import SVG icons
 import DedicatedOnsiteIcon from '../svg/airports/dedicated_onsite.svg?react';
@@ -85,7 +84,7 @@ export default function RefexAirportsPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('refex-airports');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -159,11 +158,7 @@ export default function RefexAirportsPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
     window.scrollTo(0, 0);
   }, []);
 

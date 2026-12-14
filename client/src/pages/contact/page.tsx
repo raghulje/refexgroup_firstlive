@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
 import ContactHeroBg from '../../wp-content/uploads/2023/02/Contact-Page-Bg.jpg';
-import { pagesService, sectionsService, contactFormService } from '../../services/apiService';
+import { pagesService, contactFormService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
 import { Combobox } from '@headlessui/react';
@@ -318,7 +319,7 @@ export default function ContactPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('contact');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -359,11 +360,7 @@ export default function ContactPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -617,16 +614,14 @@ export default function ContactPage() {
             <section className="relative py-20 lg:py-24 min-h-[500px] flex items-center overflow-hidden">
               {/* Background Image */}
               <div className="absolute inset-0 z-0">
-                <img
+                <ResponsiveImage
                   src={bgImagePath}
                   alt="Contact Background"
+                  slot="large"
+                  sizes={imageSizes.hero}
+                  priority
                   className="w-full h-full object-cover object-center"
-                  onError={(e) => {
-                    // If CMS image fails to load, fallback to default
-                    if ((e.target as HTMLImageElement).src !== ContactHeroBg) {
-                      (e.target as HTMLImageElement).src = ContactHeroBg;
-                    }
-                  }}
+                  fallbackSrc={ContactHeroBg}
                 />
                 {/* Dark overlay with configurable opacity */}
                 <div

@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import LeadershipSection from './components/LeadershipSection';
 import Footer from '../../components/feature/Footer';
 import { Link, useLocation } from 'react-router-dom';
-import { pagesService, sectionsService, coreValuesService } from '../../services/apiService';
+import { pagesService, coreValuesService } from '../../services/apiService';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 
 import AboutRefexHero from '../../wp-content/uploads/2023/02/Gallery-20-th.-Anniversary-3.jpg';
 import RefexLogo from '../../wp-content/uploads/2023/02/REFEX-Logo@2x-8-1.png';
@@ -189,7 +190,7 @@ export default function AboutPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('about-refex');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
 
           // Organize sections by sectionKey
           const sectionsMap: any = {};
@@ -249,11 +250,7 @@ export default function AboutPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
 
     // Scroll to section if hash is present
     const scrollToHash = () => {
@@ -486,9 +483,11 @@ export default function AboutPage() {
 
                 <div data-aos="zoom-in" data-aos-delay="400">
                   <div className="mt-16">
-                    <img
+                    <ResponsiveImage
                       src={imagePath}
                       alt="Refex Team"
+                      slot="large"
+                      sizes={imageSizes.content}
                       className="w-full max-w-5xl mx-auto rounded-lg shadow-lg"
                     />
                   </div>

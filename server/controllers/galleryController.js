@@ -103,24 +103,70 @@ exports.getEventBySlug = asyncHandler(async (req, res) => {
   return status.responseStatus(res, 200, "OK", event);
 });
 
-// Images (legacy support)
+// Images. Without `page`, the full list is returned for the CMS.
+// With `page`, the public gallery receives one small slice so a year
+// does not download every original at once.
 exports.getImages = asyncHandler(async (req, res) => {
-  const { year, category, eventId, isActive } = req.query;
+  const { year, category, eventId, albumId, isActive, page, limit } = req.query;
   const where = {};
-  
+
   if (isActive !== undefined) where.isActive = isActive === 'true';
   if (year) where.galleryYear = year;
   if (category) where.category = category;
   if (eventId) where.eventId = eventId;
-  
-  const images = await GalleryImage.findAll({
-    where,
-    include: [
-      { model: Media, as: 'image', required: false },
-      { model: GalleryEvent, as: 'event', required: false }
-    ],
-    order: [['orderIndex', 'ASC']]
-  });
+
+  const pageNumber = parseInt(page, 10);
+  const pageSize = Math.min(Math.max(parseInt(limit, 10) || 24, 1), 48);
+  const paginated = Number.isFinite(pageNumber) && pageNumber > 0;
+
+  if (albumId && !eventId) {
+    const events = await GalleryEvent.findAll({
+      where: { albumId, isActive: true },
+      attributes: ['id']
+    });
+    const eventIds = events.map((event) => event.id);
+    if (eventIds.length === 0) {
+      if (paginated) {
+        return status.responseStatus(res, 200, "OK", {
+          images: [],
+          total: 0,
+          page: pageNumber,
+          limit: pageSize
+        });
+      }
+      return status.responseStatus(res, 200, "OK", []);
+    }
+    where.eventId = { [Op.in]: eventIds };
+  }
+
+  const include = [
+    { model: Media, as: 'image', required: false },
+    { model: GalleryEvent, as: 'event', required: false }
+  ];
+  const order = [
+    [{ model: GalleryEvent, as: 'event' }, 'orderIndex', 'ASC'],
+    ['orderIndex', 'ASC'],
+    ['id', 'ASC']
+  ];
+
+  if (paginated) {
+    const { rows, count } = await GalleryImage.findAndCountAll({
+      where,
+      include,
+      order,
+      limit: pageSize,
+      offset: (pageNumber - 1) * pageSize,
+      distinct: true
+    });
+    return status.responseStatus(res, 200, "OK", {
+      images: rows,
+      total: count,
+      page: pageNumber,
+      limit: pageSize
+    });
+  }
+
+  const images = await GalleryImage.findAll({ where, include, order });
   return status.responseStatus(res, 200, "OK", images);
 });
 

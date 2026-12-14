@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import UnsSdgsSection from './components/UnsSdgsSection';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService, sdgCardsService } from '../../services/apiService';
+import { pagesService, sdgCardsService } from '../../services/apiService';
+import ResponsiveImage from '../../components/base/ResponsiveImage';
+import { imageSizes } from '../../utils/imageDelivery';
 import PrincipledExcellenceIcon from '../svg/about/principledexcellence.svg';
 import AuthenticityIcon from '../svg/about/Authenticity.svg';
 import CustomerValueIcon from '../svg/about/CustomerValue.svg';
@@ -103,7 +104,7 @@ const ESGPage = () => {
         // Fetch page and sections
         const page = await pagesService.getBySlug('esg');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -121,41 +122,28 @@ const ESGPage = () => {
                 
                 // Process images to resolve media IDs to actual filePaths (if needed)
                 const { mediaService } = await import('../../services/apiService');
-                const processedPillars = await Promise.all(pillarsArray.map(async (pillar: any) => {
-                  if (pillar.image) {
-                    // If image is already a direct path (starts with /uploads/images/), use it as-is
-                    if (typeof pillar.image === 'string' && pillar.image.startsWith('/uploads/images/')) {
-                      return pillar; // Already a direct path, no need to fetch
-                    }
-                    // If image is a number (media ID), fetch the actual filePath
-                    if (typeof pillar.image === 'number' && pillar.image > 0) {
-                      try {
-                        const media = await mediaService.getById(pillar.image);
-                        if (media?.filePath) {
-                          return { ...pillar, image: media.filePath };
-                        }
-                      } catch (error) {
-                        console.warn(`Could not fetch media filePath for ID ${pillar.image}:`, error);
-                      }
-                    }
-                    // If image is /uploads/media/{id}, extract ID and fetch filePath
-                    else if (typeof pillar.image === 'string' && pillar.image.startsWith('/uploads/media/')) {
-                      const mediaIdMatch = pillar.image.match(/\/uploads\/media\/(\d+)/);
-                      if (mediaIdMatch) {
-                        try {
-                          const mediaId = parseInt(mediaIdMatch[1]);
-                          const media = await mediaService.getById(mediaId);
-                          if (media?.filePath) {
-                            return { ...pillar, image: media.filePath };
-                          }
-                        } catch (error) {
-                          console.warn(`Could not fetch media filePath for ${pillar.image}:`, error);
-                        }
-                      }
-                    }
+                const pillarMediaId = (pillar: any): number | null => {
+                  if (typeof pillar.image === 'number' && pillar.image > 0) return pillar.image;
+                  if (typeof pillar.image === 'string' && pillar.image.startsWith('/uploads/media/')) {
+                    const mediaIdMatch = pillar.image.match(/\/uploads\/media\/(\d+)/);
+                    return mediaIdMatch ? parseInt(mediaIdMatch[1], 10) : null;
                   }
+                  return null;
+                };
+                const pillarIds = pillarsArray
+                  .map(pillarMediaId)
+                  .filter((id: number | null): id is number => !!id);
+                const pillarRecords = pillarIds.length > 0 ? await mediaService.getByIds(pillarIds) : [];
+                const pillarMedia = new Map(pillarRecords.map((media: any) => [media.id, media]));
+                const processedPillars = pillarsArray.map((pillar: any) => {
+                  if (typeof pillar.image === 'string' && pillar.image.startsWith('/uploads/images/')) {
+                    return pillar;
+                  }
+                  const mediaId = pillarMediaId(pillar);
+                  const media = mediaId ? pillarMedia.get(mediaId) : null;
+                  if (media?.filePath) return { ...pillar, image: media.filePath };
                   return pillar;
-                }));
+                });
                 
                 setThreePillars(processedPillars);
               } catch (e) {
@@ -474,11 +462,7 @@ const ESGPage = () => {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
     window.scrollTo(0, 0);
   }, []);
 
@@ -530,9 +514,12 @@ const ESGPage = () => {
               <div className="container mx-auto px-4 lg:px-24 max-w-8xl">
                 <div className="grid md:grid-cols-[70%_30%] gap-6 items-stretch">
                   <div className="overflow-hidden rounded-lg" data-aos="fade-right" data-aos-duration="800" data-aos-easing="ease-out-cubic">
-                    <img
+                    <ResponsiveImage
                       src={introImagePath}
                       alt="ESG"
+                      slot="large"
+                      sizes={imageSizes.content}
+                      priority
                       className="w-full h-full min-h-[280px] md:min-h-[400px] object-cover object-center rounded-lg"
                     />
                   </div>

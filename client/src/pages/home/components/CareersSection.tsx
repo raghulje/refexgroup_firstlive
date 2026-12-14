@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { homeCareersSectionService } from '../../../services/apiService';
 import { getApiBaseUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 
 // Fallback content if CMS fails (text only, no images)
 const fallbackContent = {
@@ -142,14 +144,15 @@ export default function CareersSection() {
 
           {/* Right Image */}
           <div className="relative" data-aos="fade-left">
-            <img
+            {content.image && (
+            <ResponsiveImage
               src={content.image}
               alt="Refex Team Collaboration"
+              slot="large"
+              sizes={imageSizes.content}
               className="w-full h-auto rounded-lg shadow-lg object-cover"
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-              }}
             />
+            )}
           </div>
         </div>
       </div>

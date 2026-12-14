@@ -476,6 +476,21 @@ export const galleryService = {
 
 // Gallery Images Service (for CMS - uses legacy gallery endpoint)
 export const galleryImagesService = {
+    getPage: async (query: {
+        eventId?: number;
+        albumId?: number;
+        page?: number;
+        limit?: number;
+    }): Promise<{ images: GalleryImage[]; total: number; page: number; limit: number }> => {
+        const params = new URLSearchParams();
+        if (query.eventId) params.append('eventId', String(query.eventId));
+        if (query.albumId) params.append('albumId', String(query.albumId));
+        params.append('isActive', 'true');
+        params.append('page', String(query.page || 1));
+        params.append('limit', String(query.limit || 12));
+        const response = await api.get(`/gallery?${params.toString()}`);
+        return response.data.data;
+    },
     getByEventId: async (eventId: number, includeInactive: boolean = false): Promise<GalleryImage[]> => {
         const params = new URLSearchParams();
         params.append('eventId', eventId.toString());
@@ -583,6 +598,15 @@ export const jobsService = {
     }
 };
 
+const mediaRecordCache = new Map<number, Media>();
+const mediaInflight = new Map<number, Promise<Media>>();
+
+function rememberMedia(records: Media[]) {
+    records.forEach((media) => {
+        if (media?.id) mediaRecordCache.set(media.id, media);
+    });
+}
+
 // Media Service
 export const mediaService = {
     getAll: async (fileType?: string, page?: number, limit?: number, search?: string): Promise<{ media: Media[], pagination: { total: number, page: number, limit: number, totalPages: number } }> => {
@@ -596,8 +620,31 @@ export const mediaService = {
         return response.data.data;
     },
     getById: async (id: number): Promise<Media> => {
-        const response = await api.get(`/media/${id}`);
-        return response.data.data;
+        const cached = mediaRecordCache.get(id);
+        if (cached) return cached;
+        const existing = mediaInflight.get(id);
+        if (existing) return existing;
+        const request = api.get(`/media/${id}`).then((response) => {
+            const media = response.data.data as Media;
+            if (media?.id) mediaRecordCache.set(media.id, media);
+            return media;
+        }).finally(() => {
+            mediaInflight.delete(id);
+        });
+        mediaInflight.set(id, request);
+        return request;
+    },
+    getByIds: async (ids: number[]): Promise<Media[]> => {
+        const unique = [...new Set(ids.filter((id) => id > 0))];
+        if (unique.length === 0) return [];
+        const missing = unique.filter((id) => !mediaRecordCache.has(id));
+        for (let index = 0; index < missing.length; index += 50) {
+            const chunk = missing.slice(index, index + 50);
+            const response = await api.get(`/media/batch?ids=${chunk.join(',')}`);
+            const rows = Array.isArray(response.data.data) ? response.data.data as Media[] : [];
+            rememberMedia(rows);
+        }
+        return unique.map((id) => mediaRecordCache.get(id)).filter((media): media is Media => !!media);
     },
     downloadFromUrl: async (url: string, pageName?: string, sectionName?: string, fileName?: string, fileType?: string): Promise<Media> => {
         const response = await api.post('/media/download-url', {

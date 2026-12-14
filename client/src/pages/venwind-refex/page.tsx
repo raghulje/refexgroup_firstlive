@@ -1,14 +1,13 @@
 import { useEffect, useState } from 'react';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 import HeroSection from './components/HeroSection';
 import StatsSection from './components/StatsSection';
 import UniqueSection from './components/UniqueSection';
 import TechnicalSpecsSection from './components/TechnicalSpecsSection';
 import CTASection from './components/CTASection';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import { getApiBaseUrl } from '../../config/env';
 
 const VenwindRefexPage = () => {
@@ -84,7 +83,7 @@ const VenwindRefexPage = () => {
         // Fetch page and sections
         const page = await pagesService.getBySlug('venwind-refex');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -144,11 +143,7 @@ const VenwindRefexPage = () => {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      easing: 'ease-in-out',
-    });
+    AOS.refreshHard();
   }, []);
 
   if (loading) {

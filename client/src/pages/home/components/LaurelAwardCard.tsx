@@ -1,3 +1,7 @@
+import { useState } from 'react';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
+
 interface LaurelAwardCardProps {
   image: string;
   title: string;
@@ -8,6 +12,7 @@ interface LaurelAwardCardProps {
 }
 
 export default function LaurelAwardCard({ image, title, year, recipient, showAwardName = true, delay = 0 }: LaurelAwardCardProps) {
+  const [imageFailed, setImageFailed] = useState(false);
   return (
     <div
       className="flex flex-col items-center text-center"
@@ -17,18 +22,14 @@ export default function LaurelAwardCard({ image, title, year, recipient, showAwa
       {/* Award Image - Laurel Wreath Style (year is already in the image) */}
       <div className="w-full flex items-end justify-center pb-0">
         <div className={`relative w-full ${showAwardName ? 'max-w-[240px] aspect-square' : 'max-w-[240px] min-h-[360px]'} flex items-end justify-center bg-transparent rounded-lg`}>
-          {image ? (
-          <img
+          {image && !imageFailed ? (
+          <ResponsiveImage
             src={image}
             alt={title}
+            slot="medium"
+            sizes={imageSizes.card}
             className={`${showAwardName ? 'max-h-full max-w-full' : 'w-full h-full max-h-[400px]'} object-contain`}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-                const container = (e.target as HTMLImageElement).parentElement;
-                if (container) {
-                  container.innerHTML = '<div class="text-gray-400 text-xs text-center p-4">No image</div>';
-                }
-              }}
+            onError={() => setImageFailed(true)}
             />
           ) : (
             <div className="text-gray-400 text-xs text-center p-4">No image available</div>

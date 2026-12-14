@@ -74,6 +74,17 @@ exports.getAll = asyncHandler(async (req, res) => {
   });
 });
 
+exports.getByIds = asyncHandler(async (req, res) => {
+  const raw = String(req.query.ids || '');
+  const ids = [...new Set(raw.split(',').map((value) => parseInt(value, 10)).filter((value) => value > 0))].slice(0, 50);
+  if (ids.length === 0) {
+    return status.responseStatus(res, 200, "OK", []);
+  }
+  const { Op } = require('sequelize');
+  const media = await Media.findAll({ where: { id: { [Op.in]: ids } } });
+  return status.responseStatus(res, 200, "OK", media);
+});
+
 exports.getById = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const media = await Media.findByPk(id);

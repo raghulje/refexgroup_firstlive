@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { newsroomService } from '../../../services/apiService';
 import { getApiBaseUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 
 // Fallback data if CMS fails
 const fallbackPressReleases = [
@@ -333,13 +335,12 @@ export default function NewsroomSection() {
                         {/* Card with background image and softer bottom gradient overlay */}
                         <div className="relative overflow-hidden rounded-lg aspect-[4/4] bg-black">
                           {item.image ? (
-                            <img
+                            <ResponsiveImage
                               src={item.image}
                               alt={item.title}
-                              className="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                              }}
+                              slot="medium"
+                              sizes={imageSizes.card}
+                              className="w-full h-full object-cover object-center"
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-gray-800">
@@ -401,13 +402,12 @@ export default function NewsroomSection() {
                         {/* Image Container */}
                         <div className="relative overflow-hidden rounded-lg aspect-[4/4] bg-black">
                           {event.image ? (
-                            <img
+                            <ResponsiveImage
                               src={event.image}
                               alt={event.title}
-                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                              }}
+                              slot="medium"
+                              sizes={imageSizes.card}
+                              className="w-full h-full object-cover"
                             />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center bg-gray-800">

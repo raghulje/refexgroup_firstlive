@@ -2,29 +2,27 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 import { AppRoutes } from './router';
 import { ThemeProvider } from './pages/admin/shared/ThemeContext';
 import FontProvider from './components/feature/FontProvider';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect } from 'react';
 import PageLoader from './components/feature/PageLoader';
 import { cancelAllApiRequests } from './services/api';
+import { dropInflightSiteData } from './services/siteDataCache';
 
 function AppContent() {
   const location = useLocation();
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Cancel in-flight requests when route changes to prevent stale updates and freezes.
-    cancelAllApiRequests();
-    setIsLoading(true);
-    const timer = setTimeout(() => setIsLoading(false), 800); // short, smooth loader
-    return () => clearTimeout(timer);
+    return () => {
+      // React runs this cleanup before the next page's effects. Aborting here
+      // cancels the page being left, and does not cancel the page being opened.
+      dropInflightSiteData();
+      cancelAllApiRequests();
+    };
   }, [location.pathname]);
 
   return (
-    <>
-      {isLoading && <PageLoader />}
-      <Suspense fallback={<PageLoader />}>
-        <AppRoutes />
-      </Suspense>
-    </>
+    <Suspense fallback={<PageLoader />}>
+      <AppRoutes />
+    </Suspense>
   );
 }
 

@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
 import InvestmentsHero from '../../wp-content/uploads/2023/02/Investments-e1677567598400.jpg';
 import RefexLogo from '../../wp-content/uploads/2023/02/REFEX-Logo@2x-8-1.png';
 import AnilBg from '../../wp-content/uploads/2023/02/Anil.png';
 import DownIcon from '../../wp-content/uploads/2025/03/down.png';
-import { pagesService, sectionsService, stockService } from '../../services/apiService';
+import { pagesService, stockService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
 
 export default function InvestmentsPage() {
@@ -87,7 +86,7 @@ export default function InvestmentsPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('investments');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -119,11 +118,7 @@ export default function InvestmentsPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
   }, []);
 
   return (

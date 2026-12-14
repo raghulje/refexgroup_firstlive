@@ -4,7 +4,7 @@ import { NAV_LINKS } from '../../data/navigation';
 import { getApiBaseUrl } from '../../config/env';
 import { getCachedGlobalSettings, getCachedNavigation } from '../../services/siteDataCache';
 
-const HEADER_CACHE_TTL_MS = 30000;
+const HEADER_CACHE_TTL_MS = 5 * 60 * 1000;
 let headerCache: {
   ts: number;
   navLinks: any[];
@@ -54,11 +54,26 @@ export default function Header() {
   const transformNavigation = async (cmsNav: any[]): Promise<any[]> => {
     if (!cmsNav || cmsNav.length === 0) return NAV_LINKS;
     
-    const transformed = await Promise.all(
-      cmsNav
-        .filter((item: any) => item.isActive && !item.parentId)
-        .sort((a: any, b: any) => (a.orderIndex || 0) - (b.orderIndex || 0))
-        .map(async (item: any) => {
+    const items = cmsNav
+      .filter((item: any) => item.isActive && !item.parentId)
+      .sort((a: any, b: any) => (a.orderIndex || 0) - (b.orderIndex || 0));
+
+    const mediaIds = items
+      .filter((item: any) => !item.megaMenu && item.megaMenuMediaId)
+      .map((item: any) => Number(item.megaMenuMediaId))
+      .filter((id: number) => id > 0);
+    const mediaById = new Map<number, any>();
+    if (mediaIds.length > 0) {
+      try {
+        const { mediaService } = await import('../../services/apiService');
+        const records = await mediaService.getByIds(mediaIds);
+        records.forEach((media) => mediaById.set(media.id, media));
+      } catch (error) {
+        console.error('Error fetching mega menu images:', error);
+      }
+    }
+
+    const transformed = items.map((item: any) => {
           // Process children - handle both array and object formats
           let children = undefined;
           if (item.children) {
@@ -77,20 +92,14 @@ export default function Header() {
             }
           }
 
-          // Fetch mega menu image if needed
           let megaMenuImage = null;
           if (item.megaMenu) {
             megaMenuImage = getImagePath(item.megaMenu);
           } else if (item.megaMenuMediaId) {
-            try {
-              const { mediaService } = await import('../../services/apiService');
-              const media = await mediaService.getById(item.megaMenuMediaId);
-              if (media?.filePath) {
-                const apiBase = getApiBaseUrl();
-                megaMenuImage = media.filePath.startsWith('/uploads/') ? `${apiBase}${media.filePath}` : media.filePath;
-              }
-            } catch (e) {
-              console.error('Error fetching mega menu image:', e);
+            const media = mediaById.get(Number(item.megaMenuMediaId));
+            if (media?.filePath) {
+              const apiBase = getApiBaseUrl();
+              megaMenuImage = media.filePath.startsWith('/uploads/') ? `${apiBase}${media.filePath}` : media.filePath;
             }
           }
 
@@ -104,8 +113,7 @@ export default function Header() {
             megaMenuImage: megaMenuImage,
             megaMenuMediaId: item.megaMenuMediaId || item.mega_menu_media_id,
           };
-        })
-    );
+    });
 
     return transformed;
   };

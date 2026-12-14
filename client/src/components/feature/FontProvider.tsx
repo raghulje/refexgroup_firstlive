@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { globalSettingsService } from '../../services/apiService';
+import { getCachedGlobalSettings } from '../../services/siteDataCache';
 
 interface FontProviderProps {
   children: React.ReactNode;
@@ -11,7 +11,7 @@ export default function FontProvider({ children }: FontProviderProps) {
   useEffect(() => {
     const applyFont = async () => {
       try {
-        const settings = await globalSettingsService.getAll();
+        const settings = await getCachedGlobalSettings();
         const websiteFont = settings?.website_font || 'Montserrat';
         
         // Set font family

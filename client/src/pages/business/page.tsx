@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import { Link } from 'react-router-dom';
 import MainLayout from '../../components/feature/MainLayout';
 // All images must come from CMS - no static imports
-import { pagesService, sectionsService, businessCardsService } from '../../services/apiService';
+import { pagesService, businessCardsService } from '../../services/apiService';
 import { getApiBaseUrl } from '../../config/env';
 
 // No fallback businesses - all must come from CMS
@@ -82,7 +81,7 @@ export default function BusinessPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('business');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -138,11 +137,7 @@ export default function BusinessPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
   }, []);
 
   return (

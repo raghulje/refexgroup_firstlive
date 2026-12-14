@@ -1,4 +1,8 @@
 
+import { useState } from 'react';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
+
 interface AwardCardProps {
   image: string;
   title: string;
@@ -9,6 +13,7 @@ interface AwardCardProps {
 }
 
 export default function AwardCard({ image, title, year, recipient, showAwardName = true, delay = 0 }: AwardCardProps) {
+  const [imageFailed, setImageFailed] = useState(false);
   // Check if this is the "Great Place to Work" award - hide name and move image down
   // Match various forms: "Great Place to Work", "Great Place To Work", "great place to work", etc.
   // Extract text from HTML if title contains HTML tags
@@ -29,28 +34,24 @@ export default function AwardCard({ image, title, year, recipient, showAwardName
       {/* Award Image Container */}
       <div className={`w-full flex items-end justify-center ${shouldHideName ? 'p-2 sm:p-3 md:p-4 pb-0' : 'p-2 sm:p-3 md:p-4 pb-0'}`}>
         <div className={`relative w-full ${shouldHideName ? 'max-w-[240px]' : 'max-w-[280px] aspect-square'} flex items-end justify-center bg-transparent rounded-lg`}>
-          {image ? (
-          <img
+          {image && !imageFailed ? (
+          <ResponsiveImage
             src={image}
             alt={title}
+            slot="medium"
+            sizes={imageSizes.card}
             className={`${isGreatPlaceToWork ? 'w-full h-auto max-h-[200px]' : shouldHideName ? 'w-full h-auto max-h-[280px]' : 'max-h-full max-w-full'} object-contain drop-shadow-lg`}
-            style={isGreatPlaceToWork ? { 
+            style={isGreatPlaceToWork ? {
               marginTop: '0px',
               marginBottom: '0',
               width: '100%',
               maxHeight: '200px'
-            } : shouldHideName ? { 
+            } : shouldHideName ? {
               marginTop: '0px',
               marginBottom: '0',
               width: '100%'
-            } : {}}
-              onError={(e) => {
-                (e.target as HTMLImageElement).style.display = 'none';
-                const container = (e.target as HTMLImageElement).parentElement;
-                if (container) {
-                  container.innerHTML = '<div class="text-gray-400 text-xs text-center p-4">No image</div>';
-                }
-              }}
+            } : undefined}
+            onError={() => setImageFailed(true)}
             />
           ) : (
             <div className="text-gray-400 text-xs text-center p-4">No image available</div>

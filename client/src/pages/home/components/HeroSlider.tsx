@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { heroSlidesService, homeVideoSectionService, pagesService } from '../../../services/apiService';
 import { resolveImageUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 import { parseHomeVideoCard, toYouTubeEmbedUrl } from '../../../utils/youtube';
 
 // No fallback slides - all must come from CMS
@@ -56,14 +58,16 @@ export default function HeroSlider() {
           console.error('Error fetching home video section:', videoError);
         }
 
-        // Get home page
+        // The page payload already includes active slides and their background media.
         const homePage = await pagesService.getBySlug('home');
         if (!homePage || !homePage.id) {
           throw new Error('Home page not found');
         }
 
-        // Fetch hero slides
-        const apiSlides = await heroSlidesService.getByPageId(homePage.id);
+        const includedSlides = (homePage as { heroSlides?: unknown }).heroSlides;
+        const apiSlides = Array.isArray(includedSlides)
+          ? includedSlides
+          : await heroSlidesService.getByPageId(homePage.id);
 
         if (apiSlides && apiSlides.length > 0) {
           // Filter active slides and sort by orderIndex
@@ -208,7 +212,11 @@ export default function HeroSlider() {
   return (
     <>
       <div className="relative w-full overflow-hidden pt-20 sm:pt-32 md:pt-40" style={{ minHeight: '70vh', height: 'auto' }}>
-        {slides.map((slide, index) => (
+        {slides.map((slide, index) => {
+          const previous = (currentSlide - 1 + slides.length) % slides.length;
+          const next = (currentSlide + 1) % slides.length;
+          const shouldLoadImage = index === currentSlide || index === previous || index === next;
+          return (
           <div
             key={slide.id}
             className={`absolute inset-0 transition-opacity duration-1000 ${index === currentSlide ? 'opacity-100 z-10' : 'opacity-0 z-0'
@@ -216,11 +224,16 @@ export default function HeroSlider() {
             style={{ minHeight: '70vh' }}
           >
             <div className="absolute inset-0">
-              <img
+              {shouldLoadImage && (
+              <ResponsiveImage
                 src={slide.image}
                 alt={slide.title}
+                slot="large"
+                sizes={imageSizes.hero}
+                priority={index === currentSlide}
                 className="w-full h-full object-cover"
               />
+              )}
               <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/50 to-transparent"></div>
             </div>
 
@@ -285,7 +298,8 @@ export default function HeroSlider() {
               </div>
             </div>
           </div>
-        ))}
+        );
+        })}
 
         {/* Navigation Controls - Mobile: Bottom center, Desktop: Left/Right sides */}
         {slides.length > 1 && (

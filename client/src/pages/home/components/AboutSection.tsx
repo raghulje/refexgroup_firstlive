@@ -4,6 +4,8 @@ import ScrollRevealSection from '../../../components/base/ScrollRevealSection';
 import { homeAboutSectionService } from '../../../services/apiService';
 import AboutBgCurve from '../../../wp-content/uploads/2023/02/About-BG-Curve.png';
 import { getApiBaseUrl } from '../../../config/env';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 
 // Fallback content if CMS fails (text only, no images)
 const fallbackContent = {
@@ -208,13 +210,12 @@ export default function AboutSection() {
           <ScrollRevealSection animation="fade-left">
             <div className="relative z-10 mt-6 lg:mt-0">
               {content.mainImage && (
-              <img
+              <ResponsiveImage
                 src={content.mainImage}
                 alt="Refex Team"
+                slot="large"
+                sizes={imageSizes.content}
                 className="w-full rounded-lg shadow-xl"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.display = 'none';
-                }}
               />
               )}
             </div>

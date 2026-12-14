@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 import HeroSection from './components/HeroSection';
 import BeYouSection from './components/BeYouSection';
 import BelieveSection from './components/BelieveSection';
@@ -99,7 +98,7 @@ export default function DiversityInclusionPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('diversity-inclusion');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -423,11 +422,7 @@ export default function DiversityInclusionPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      offset: 100,
-    });
+    AOS.refreshHard();
     window.scrollTo(0, 0);
   }, []);
 

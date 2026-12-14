@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
 import MainLayout from '../../components/feature/MainLayout';
 import Footer from '../../components/feature/Footer';
-import { pagesService, sectionsService } from '../../services/apiService';
+import { pagesService } from '../../services/apiService';
 import HeroSection from './components/HeroSection';
 import CategoryCards from './components/CategoryCards';
 import BenefitsSection from './components/BenefitsSection';
@@ -105,7 +104,7 @@ export default function RefexRenewablesPage() {
         // Fetch page and sections
         const page = await pagesService.getBySlug('refex-renewables');
         if (page?.id) {
-          const sections = await sectionsService.getByPageId(page.id);
+          const sections = Array.isArray(page.sections) ? page.sections : [];
           const sectionsMap: any = {};
           sections.forEach((section: any) => {
             sectionsMap[section.sectionKey] = section;
@@ -148,57 +147,38 @@ export default function RefexRenewablesPage() {
               try {
                 const parsed = JSON.parse(projectsContent.contentValue);
                 const projectsArray = Array.isArray(parsed) ? parsed : [];
-                // Process images in each project to resolve paths
-                const processedProjects = await Promise.all(projectsArray.map(async (project: any) => {
+                const mediaIds = projectsArray.flatMap((project: any) =>
+                  Array.isArray(project.images) ? project.images.filter((image: any) => typeof image === 'number' && image > 0) : []
+                );
+                const mediaById = new Map<number, string>();
+                if (mediaIds.length > 0) {
+                  try {
+                    const { mediaService } = await import('../../services/apiService');
+                    const records = await mediaService.getByIds(mediaIds);
+                    const apiBase = getApiBaseUrl();
+                    for (const record of records) {
+                      const filePath = (record as any)?.filePath || (record as any)?.data?.filePath;
+                      if (record?.id && filePath) mediaById.set(record.id, `${apiBase}${filePath}`);
+                    }
+                  } catch (error) {
+                    console.warn('Could not fetch project media in one request:', error);
+                  }
+                }
+                const processedProjects = projectsArray.map((project: any) => {
                   if (project.images && Array.isArray(project.images)) {
-                    const processedImages = await Promise.all(project.images.map(async (image: any) => {
-                      // If image is already a string path, use getImagePath to resolve it
+                    const processedImages = project.images.map((image: any) => {
                       if (typeof image === 'string') {
-                        // Skip old /assets/ paths
-                        if (image.startsWith('/assets/')) {
-                          return '';
-                        }
-                        // If it's already a full path like /uploads/images/..., use it
-                        if (image.startsWith('/uploads/')) {
-                          const apiBase = getApiBaseUrl();
-                          return `${apiBase}${image}`;
-                        }
-                        // If it's already a full URL, return as-is
-                        if (image.startsWith('http://') || image.startsWith('https://')) {
-                          return image;
-                        }
+                        if (image.startsWith('/assets/')) return '';
+                        if (image.startsWith('/uploads/')) return `${getApiBaseUrl()}${image}`;
+                        if (image.startsWith('http://') || image.startsWith('https://')) return image;
                         return getImagePath(image);
                       }
-                      // If image is an object, use getImagePath to resolve it
-                      if (typeof image === 'object' && image !== null) {
-                        return getImagePath(image);
-                      }
-                      // If image is a number (media ID), fetch the actual filePath from media record
+                      if (typeof image === 'object' && image !== null) return getImagePath(image);
                       if (typeof image === 'number' && image > 0) {
-                        try {
-                          const { mediaService } = await import('../../services/apiService');
-                          const media = await mediaService.getById(image);
-                          if (media?.filePath) {
-                            // Use the actual file path instead of /uploads/media/{id}
-                            const apiBase = getApiBaseUrl();
-                            return `${apiBase}${media.filePath}`;
-                          } else if (media?.data?.filePath) {
-                            const apiBase = getApiBaseUrl();
-                            return `${apiBase}${media.data.filePath}`;
-                          } else {
-                            // Fallback to /uploads/media/{id} if filePath not available
-                            const apiBase = getApiBaseUrl();
-                            return `${apiBase}/uploads/media/${image}`;
-                          }
-                        } catch (error) {
-                          console.warn(`Could not fetch media filePath for ID ${image}, using fallback:`, error);
-                          // Fallback to /uploads/media/{id} if fetch fails
-                          const apiBase = getApiBaseUrl();
-                          return `${apiBase}/uploads/media/${image}`;
-                        }
+                        return mediaById.get(image) || `${getApiBaseUrl()}/uploads/media/${image}`;
                       }
                       return '';
-                    }));
+                    });
                     // Filter out empty images
                     const validImages = processedImages.filter((img: string) => img && img.trim() !== '');
                     return {
@@ -207,7 +187,7 @@ export default function RefexRenewablesPage() {
                     };
                   }
                   return project;
-                }));
+                });
                 setProjects(processedProjects);
               } catch (e) {
                 console.error('Error parsing projects:', e);
@@ -226,11 +206,7 @@ export default function RefexRenewablesPage() {
   }, []);
 
   useEffect(() => {
-    AOS.init({
-      duration: 1000,
-      once: true,
-      easing: 'ease-out',
-    });
+    AOS.refreshHard();
   }, []);
 
   if (loading) {

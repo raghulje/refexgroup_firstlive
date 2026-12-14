@@ -1,10 +1,11 @@
 ﻿import { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import AOS from 'aos';
-import 'aos/dist/aos.css';
-import { galleryAlbumsService, galleryEventsService, galleryImagesService, pagesService, sectionsService } from '../../../services/apiService';
+import { galleryAlbumsService, galleryEventsService, galleryImagesService, pagesService } from '../../../services/apiService';
 import { getApiBaseUrl } from '../../../config/env';
 import MainLayout from '../../../components/feature/MainLayout';
+import ResponsiveImage from '../../../components/base/ResponsiveImage';
+import { imageSizes } from '../../../utils/imageDelivery';
 import Footer from '../../../components/feature/Footer';
 
 interface GalleryAlbum {
@@ -42,8 +43,9 @@ interface GalleryImage {
     };
 }
 
+const PAGE_SIZE = 24;
+
 const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
-    console.log('🎯 DynamicGalleryYearPage component is mounting!');
     const params = useParams<{ year: string }>();
     const navigate = useNavigate();
     
@@ -53,6 +55,9 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
     const [album, setAlbum] = useState<GalleryAlbum | null>(null);
     const [events, setEvents] = useState<GalleryEvent[]>([]);
     const [images, setImages] = useState<GalleryImage[]>([]);
+    const [imageTotal, setImageTotal] = useState(0);
+    const [imagePage, setImagePage] = useState(1);
+    const [imagesLoading, setImagesLoading] = useState(false);
     const [selectedEvent, setSelectedEvent] = useState<string>('all');
     const [selectedImage, setSelectedImage] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
@@ -60,119 +65,31 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
     const [heroSection, setHeroSection] = useState<any>(null);
     const [ctaSection, setCtaSection] = useState<any>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [highlightedEvent, setHighlightedEvent] = useState<string | null>(null);
     const galleryGridRef = useRef<HTMLDivElement>(null);
+    const imageRequestSeq = useRef(0);
+    const eventsRef = useRef(events);
+    eventsRef.current = events;
 
-    // Initialize AOS
+    const filteredImages = images;
+
     useEffect(() => {
-        AOS.init({
-            duration: 600,
-            once: false, // Allow re-animation for dynamic content
-            offset: 50, // Lower offset for better detection
-            easing: 'ease-out-cubic',
-            startEvent: 'DOMContentLoaded',
-            disable: false,
-            useClassNames: false,
-            disableMutationObserver: false,
-            debounceDelay: 50,
-            throttleDelay: 99,
-        });
-        
-        // Refresh AOS after initialization to ensure all elements are detected
-        setTimeout(() => {
-            AOS.refresh();
-        }, 200);
-    }, []);
+        if (events.length === 0) return;
+        const timer = window.setTimeout(() => AOS.refresh(), 50);
+        return () => window.clearTimeout(timer);
+    }, [events.length]);
 
-    // Calculate filtered images
-    const filteredImages = selectedEvent === 'all'
-        ? images
-        : images.filter(img => {
-            const event = events.find(e => e.id === img.eventId);
-            return event?.slug === selectedEvent;
-        });
-
-    // Refresh AOS when images change - with delay to ensure DOM is updated
-    useEffect(() => {
-        if (filteredImages.length === 0) return;
-        
-        // Use multiple timeouts to ensure DOM is fully updated and images are loaded
-        const timers: NodeJS.Timeout[] = [];
-        
-        // Function to check if element is in viewport and make it visible
-        const checkAndShowElements = () => {
-            const elements = document.querySelectorAll('.gallery-image-container[data-aos]');
-            elements.forEach((el) => {
-                const rect = el.getBoundingClientRect();
-                const isInViewport = rect.top < window.innerHeight && rect.bottom > 0;
-                if (isInViewport && !el.classList.contains('aos-animate')) {
-                    // Element is in viewport but not animated yet - make it visible
-                    (el as HTMLElement).style.opacity = '1';
-                    (el as HTMLElement).style.visibility = 'visible';
-                    (el as HTMLElement).style.transform = 'none';
-                }
-            });
-        };
-        
-        // First refresh after DOM update
-        timers.push(setTimeout(() => {
-            checkAndShowElements();
-            AOS.refresh();
-        }, 50));
-        
-        // Second refresh after images might have loaded
-        timers.push(setTimeout(() => {
-            checkAndShowElements();
-            AOS.refresh();
-            // Force trigger scroll event to detect elements in viewport
-            window.dispatchEvent(new Event('scroll'));
-        }, 200));
-        
-        // Third refresh to catch any late-loading images
-        timers.push(setTimeout(() => {
-            checkAndShowElements();
-            AOS.refresh();
-        }, 500));
-        
-        // Also check on scroll/resize
-        const handleScroll = () => {
-            checkAndShowElements();
-            AOS.refresh();
-        };
-        
-        window.addEventListener('scroll', handleScroll, { passive: true });
-        window.addEventListener('resize', handleScroll, { passive: true });
-        
-        return () => {
-            timers.forEach(timer => clearTimeout(timer));
-            window.removeEventListener('scroll', handleScroll);
-            window.removeEventListener('resize', handleScroll);
-        };
-    }, [images, selectedEvent, filteredImages]);
-
-    // Handle event selection with smooth scrolling
     const handleEventSelect = (eventSlug: string) => {
+        if (eventSlug === selectedEvent) return;
+        setSelectedImage(null);
         setSelectedEvent(eventSlug);
-        setHighlightedEvent(eventSlug);
-        
-        // Scroll to gallery grid after a short delay to ensure DOM is updated
-        setTimeout(() => {
+        window.setTimeout(() => {
             if (galleryGridRef.current) {
-                const offset = 100; // Offset from top for better visibility
+                const offset = 100;
                 const elementPosition = galleryGridRef.current.getBoundingClientRect().top;
                 const offsetPosition = elementPosition + window.pageYOffset - offset;
-
-                window.scrollTo({
-                    top: offsetPosition,
-                    behavior: 'smooth'
-                });
+                window.scrollTo({ top: offsetPosition, behavior: 'smooth' });
             }
-        }, 100);
-
-        // Remove highlight after animation completes
-        setTimeout(() => {
-            setHighlightedEvent(null);
-        }, 2000);
+        }, 50);
     };
 
     // Keyboard navigation for lightbox
@@ -276,34 +193,21 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
 
                 setAlbum(matchingAlbum);
 
-                // Fetch events for this album
                 const eventsData = await galleryEventsService.getByAlbumId(matchingAlbum.id, false);
                 const activeEvents = eventsData.filter((e: any) => e.isActive !== false);
-                console.log('Fetched events:', activeEvents);
                 setEvents(activeEvents);
-
-                // Fetch all images for these events
-                const allImages: GalleryImage[] = [];
-                for (const event of activeEvents) {
-                    const eventImages = await galleryImagesService.getByEventId(event.id, false);
-                    allImages.push(...eventImages);
-                }
-                console.log('Fetched images:', allImages);
-                setImages(allImages);
+                setImagesLoading(true);
 
                 // Fetch page sections from the main gallery page to get hero image and CTA
                 try {
                     const galleryPage = await pagesService.getBySlug('gallery');
                     setPageSections(galleryPage);
-                    
-                    // Fetch sections for the gallery page to get hero and CTA sections
-                    if (galleryPage?.id) {
-                        const sections = await sectionsService.getByPageId(galleryPage.id);
-                        const hero = sections.find((s: any) => s.sectionKey === 'hero');
-                        const cta = sections.find((s: any) => s.sectionKey === 'cta');
-                        setHeroSection(hero);
-                        setCtaSection(cta);
-                    }
+
+                    const sections = Array.isArray(galleryPage?.sections) ? galleryPage.sections : [];
+                    const hero = sections.find((s: any) => s.sectionKey === 'hero');
+                    const cta = sections.find((s: any) => s.sectionKey === 'cta');
+                    setHeroSection(hero);
+                    setCtaSection(cta);
                 } catch (error) {
                     console.error('Error fetching gallery page sections:', error);
                 }
@@ -319,6 +223,66 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
             fetchData();
         }
     }, [year, navigate]);
+
+    useEffect(() => {
+        if (!album) return;
+        const requestId = ++imageRequestSeq.current;
+        const event = selectedEvent === 'all'
+            ? null
+            : eventsRef.current.find((item) => item.slug === selectedEvent);
+
+        setImages([]);
+        setImageTotal(0);
+        setImagePage(1);
+        setImagesLoading(true);
+
+        galleryImagesService.getPage({
+            albumId: event ? undefined : album.id,
+            eventId: event?.id,
+            page: 1,
+            limit: PAGE_SIZE,
+        }).then((result) => {
+            if (requestId !== imageRequestSeq.current) return;
+            setImages(Array.isArray(result?.images) ? result.images : []);
+            setImageTotal(result?.total || 0);
+            setImagePage(result?.page || 1);
+        }).catch((error) => {
+            if (requestId !== imageRequestSeq.current) return;
+            console.error('Error fetching gallery images:', error);
+            setImages([]);
+            setImageTotal(0);
+        }).finally(() => {
+            if (requestId === imageRequestSeq.current) setImagesLoading(false);
+        });
+    }, [album, selectedEvent]);
+
+    const loadMoreImages = () => {
+        if (!album || imagesLoading || images.length >= imageTotal) return;
+        const requestId = imageRequestSeq.current;
+        const nextPage = imagePage + 1;
+        const event = selectedEvent === 'all'
+            ? null
+            : eventsRef.current.find((item) => item.slug === selectedEvent);
+        setImagesLoading(true);
+        galleryImagesService.getPage({
+            albumId: event ? undefined : album.id,
+            eventId: event?.id,
+            page: nextPage,
+            limit: PAGE_SIZE,
+        }).then((result) => {
+            if (requestId !== imageRequestSeq.current) return;
+            const nextImages = Array.isArray(result?.images) ? result.images : [];
+            setImages((current) => [...current, ...nextImages]);
+            setImagePage(result?.page || nextPage);
+            setImageTotal(result?.total || 0);
+        }).catch((error) => {
+            if (requestId === imageRequestSeq.current) {
+                console.error('Error loading more gallery images:', error);
+            }
+        }).finally(() => {
+            if (requestId === imageRequestSeq.current) setImagesLoading(false);
+        });
+    };
 
     const openLightbox = (index: number) => {
         setSelectedImage(index);
@@ -364,26 +328,6 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
         }
     };
 
-    // Keyboard navigation for lightbox
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (selectedImage === null) return;
-            
-            if (e.key === 'Escape') {
-                closeLightbox();
-            } else if (e.key === 'ArrowLeft') {
-                prevImage();
-            } else if (e.key === 'ArrowRight') {
-                nextImage();
-            } else if (e.key === 'f' || e.key === 'F') {
-                toggleFullscreen();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedImage, filteredImages.length]);
-
     const shareImage = async () => {
         if (selectedImage === null) return;
         
@@ -414,27 +358,6 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
             }
         }
     };
-
-    // Keyboard navigation for lightbox
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (selectedImage === null) return;
-            
-            if (e.key === 'Escape') {
-                closeLightbox();
-            } else if (e.key === 'ArrowLeft') {
-                prevImage();
-            } else if (e.key === 'ArrowRight') {
-                nextImage();
-            } else if (e.key === 'f' || e.key === 'F') {
-                toggleFullscreen();
-            }
-        };
-
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
-    }, [selectedImage, filteredImages.length]);
-
 
     if (loading) {
         return (
@@ -536,24 +459,6 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
     const heroTitle = `Gallery – ${year || album.name}`;
     const heroDescription = heroSection ? getSectionContent(heroSection, 'description') : (album.description || '');
 
-    // Get surrounding images for lightbox thumbnails
-    const getSurroundingImages = () => {
-        if (selectedImage === null) return [];
-        const current = selectedImage;
-        const total = filteredImages.length;
-        const range = 3; // Show 3 images on each side
-        
-        const surrounding: number[] = [];
-        for (let i = -range; i <= range; i++) {
-            if (i === 0) continue; // Skip current image
-            let idx = current + i;
-            if (idx < 0) idx = total + idx;
-            if (idx >= total) idx = idx - total;
-            surrounding.push(idx);
-        }
-        return surrounding;
-    };
-
     return (
         <MainLayout>
             {/* Hero Section */}
@@ -561,14 +466,13 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
                 {heroBgImage ? (
                     <>
                         <div className="absolute inset-0">
-                            <img
+                            <ResponsiveImage
                                 src={heroBgImage}
                                 alt={`Gallery ${album.name}`}
+                                slot="large"
+                                sizes={imageSizes.hero}
+                                priority
                                 className="w-full h-full object-cover"
-                                onError={(e) => {
-                                    // Fallback to gradient if image fails to load
-                                    (e.target as HTMLImageElement).style.display = 'none';
-                                }}
                             />
                             <div className="absolute inset-0 bg-black/40"></div>
                         </div>
@@ -627,39 +531,38 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
             {/* Gallery Grid */}
             <section className="py-16" ref={galleryGridRef}>
                 <div className="container mx-auto px-4">
-                    {filteredImages.length === 0 ? (
+                    {imagesLoading && filteredImages.length === 0 ? (
+                        <div className="text-center py-12">
+                            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                            <p className="text-gray-600 text-xl">Loading photos...</p>
+                        </div>
+                    ) : filteredImages.length === 0 ? (
                         <div className="text-center py-12">
                             <p className="text-gray-600 text-xl">No images found for this selection.</p>
                         </div>
                     ) : (
+                        <>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
                             {filteredImages.map((image, index) => {
                                 const imageUrl = resolveImageUrl(image);
-                                if (!imageUrl) return null; // Don't render if no valid image URL
+                                if (!imageUrl) return null;
                                 
                                 const event = events.find(e => e.id === image.eventId);
-                                const isHighlighted = highlightedEvent && event?.slug === highlightedEvent;
                                 
                                 return (
                                     <div
-                                        key={`${image.id}-${selectedEvent}`}
-                                        className={`gallery-image-container group relative cursor-pointer overflow-hidden rounded-lg shadow-lg hover:shadow-xl transition-all duration-500 ${
-                                            isHighlighted ? 'ring-4 ring-yellow-400 ring-opacity-75 scale-105 z-10' : ''
-                                        }`}
+                                        key={image.id}
+                                        className="gallery-image-container group relative cursor-pointer overflow-hidden rounded-lg shadow-lg hover:shadow-xl"
                                         onClick={() => openLightbox(index)}
-                                        data-aos="fade-up"
-                                        data-aos-delay={index % 10 * 30}
-                                        data-aos-duration="400"
-                                        data-aos-once="false"
                                     >
-                                        <div className="relative w-full h-64 overflow-hidden">
-                                        <img
+                                        <div className="relative w-full h-64 overflow-hidden bg-gray-100">
+                                        <ResponsiveImage
                                             src={imageUrl}
                                             alt={image.caption || image.title || `Gallery image ${index + 1}`}
-                                                className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700 ease-out"
-                                            onError={(e) => {
-                                                (e.target as HTMLImageElement).style.display = 'none';
-                                            }}
+                                            slot="thumb"
+                                            sizes={imageSizes.card}
+                                            priority={index < 2}
+                                            className="w-full h-full object-cover"
                                         />
                                             {/* Overlay on hover */}
                                             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/0 to-black/0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 flex flex-col justify-end p-4">
@@ -691,6 +594,22 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
                                 );
                             })}
                         </div>
+                        <div className="mt-8 text-center">
+                            <p className="text-gray-600 mb-4">
+                                Showing {filteredImages.length} of {imageTotal} photos
+                            </p>
+                            {filteredImages.length < imageTotal && (
+                                <button
+                                    type="button"
+                                    onClick={loadMoreImages}
+                                    disabled={imagesLoading}
+                                    className="px-6 py-3 bg-black text-white rounded-full disabled:opacity-60"
+                                >
+                                    {imagesLoading ? 'Loading...' : 'Load more photos'}
+                                </button>
+                            )}
+                        </div>
+                        </>
                     )}
                 </div>
             </section>
@@ -760,7 +679,7 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
                             <i className="ri-share-line text-xl"></i>
                         </button>
                         <div className="text-white text-sm px-3">
-                            {selectedImage + 1} / {filteredImages.length}
+                            {selectedImage + 1} / {imageTotal}
                         </div>
                     </div>
 
@@ -769,13 +688,13 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
                         className="max-w-7xl max-h-[85vh] relative" 
                         onClick={(e) => e.stopPropagation()}
                     >
-                        <img
+                        <ResponsiveImage
                             src={resolveImageUrl(filteredImages[selectedImage])}
                             alt={filteredImages[selectedImage].caption || filteredImages[selectedImage].title || 'Gallery image'}
+                            slot="large"
+                            sizes={imageSizes.hero}
+                            priority
                             className="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl"
-                            onError={(e) => {
-                                (e.target as HTMLImageElement).style.display = 'none';
-                            }}
                         />
                         {/* Image Info */}
                         {(filteredImages[selectedImage].caption || filteredImages[selectedImage].title) && (
@@ -793,41 +712,6 @@ const DynamicGalleryYearPage = ({ year: propYear }: { year?: string }) => {
                                 })()}
                             </div>
                         )}
-                    </div>
-
-                    {/* Surrounding Thumbnails */}
-                    <div className="absolute left-0 right-0 bottom-20 flex justify-center gap-2 z-10 px-4">
-                        {getSurroundingImages().map((idx) => {
-                            const thumbImage = filteredImages[idx];
-                            const thumbUrl = resolveImageUrl(thumbImage);
-                            if (!thumbUrl) return null;
-                            
-                            const isActive = idx === selectedImage;
-                            
-                            return (
-                                <button
-                                    key={idx}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setSelectedImage(idx);
-                                    }}
-                                    className={`relative w-16 h-16 md:w-20 md:h-20 rounded-lg overflow-hidden border-2 transition-all duration-300 ${
-                                        isActive 
-                                            ? 'border-white scale-110 shadow-lg' 
-                                            : 'border-white/30 hover:border-white/60 hover:scale-105'
-                                    }`}
-                                >
-                                    <img
-                                        src={thumbUrl}
-                                        alt={`Thumbnail ${idx + 1}`}
-                                        className="w-full h-full object-cover"
-                                    />
-                                    {isActive && (
-                                        <div className="absolute inset-0 bg-white/20"></div>
-                                    )}
-                                </button>
-                            );
-                        })}
                     </div>
                 </div>
             )}
